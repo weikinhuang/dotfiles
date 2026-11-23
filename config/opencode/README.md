@@ -46,6 +46,48 @@ file are lost; `diff` warns about that first. See
 Check what opencode actually loaded with `opencode debug config` (merged sources) and `opencode debug agents` (each
 agent's effective permission list).
 
+## Subagent model tiers
+
+opencode fixes a subagent's model per agent: the `subagent` tool takes an `agent` name but no model, and an agent with
+no `model` inherits its caller's. Models also guess stale model IDs when asked which cheaper model to use, so define
+tier agents with explicit models and let their descriptions drive the choice. Model IDs differ per provider, so this
+belongs in a machine-local file, never the baseline. Use `<config dir>/opencode.json`, which `sync.ts` does not manage
+(opencode merges it with `opencode.jsonc`), for example with GitHub Copilot auth:
+
+```jsonc
+{
+  "agents": {
+    "small-claude": {
+      "mode": "subagent",
+      "model": "github-copilot/claude-haiku-5.5",
+      "description": "Small tier, Claude family (Haiku). Searches, lookups, mechanical edits.",
+    },
+    "small-gpt": {
+      "mode": "subagent",
+      "model": "github-copilot/gpt-6-luna",
+      "description": "Small tier, GPT family (Luna). Searches, lookups, mechanical edits.",
+    },
+    "mid-claude": {
+      "mode": "subagent",
+      "model": "github-copilot/claude-sonnet-5.5",
+      "description": "Mid tier, Claude family (Sonnet). Most implementation and research.",
+    },
+    "mid-gpt": {
+      "mode": "subagent",
+      "model": "github-copilot/gpt-6.1-terra",
+      "description": "Mid tier, GPT family (Terra). Most implementation and research.",
+    },
+  },
+}
+```
+
+- The high tier is whichever model runs the session, so it needs no agent.
+- No extra instructions are needed. With the shared [`instructions.md`](../agents/instructions.md) alone, Opus and
+  Sonnet mains chose `*-claude` agents and Sol and Terra mains chose `*-gpt` agents, `small` for lookups and `mid` for a
+  design-heavy implementation. Ask for a family or model in the prompt to override.
+- List the model IDs your provider offers with `opencode models`, and confirm the agents loaded with
+  `opencode debug agents`.
+
 ## `cli-baseline.json`
 
 TUI settings on the v2 CLI schema (`https://opencode.ai/v2/cli.json`): the Solarized theme in dark mode, matching the
