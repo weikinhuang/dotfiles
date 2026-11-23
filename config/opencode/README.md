@@ -25,6 +25,10 @@ file are lost; `diff` warns about that first. See
 `<config dir>/AGENTS.md` to the shared [`config/agents/instructions.md`](../agents/instructions.md).
 
 - `share: "disabled"` and `update: "notify"` keep sessions local and leave upgrades to `npm`.
+- `instructions` loads the untracked `~/.config/opencode/AGENTS-local.md` for machine-specific notes, the same role
+  `~/.claude/CLAUDE-local.md` plays for Claude. opencode expands `~` and silently skips a missing file, so machines
+  without it need nothing. The path is fixed, so named profiles share the default profile's local file. Like
+  `permissions`, the `instructions` array is replaced whole on merge.
 - `permissions` is an ordered rule list where the last matching rule wins. opencode appends these rules after every
   built-in agent's own rules, so they override the built-in "allow everything" default:
   1. `shell` asks for every command by default.
