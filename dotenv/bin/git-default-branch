@@ -28,7 +28,7 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 default_ref="$(git symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null || true)"
-if [[ -n "${default_ref}" ]]; then
+if [[ -n "${default_ref}" ]] && git show-ref --verify --quiet "${default_ref}"; then
   echo "${default_ref##*/}"
   exit 0
 fi
