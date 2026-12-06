@@ -126,7 +126,7 @@ describe('planSync / applyPlan', () => {
     );
     expect(out).toContain(`+ link tool-permissions -> ${REPO}/config/copilot/tool-permissions`);
     expect(out).toContain(`+ link APPEND_SYSTEM.md -> ${REPO}/config/pi/append-system.md`);
-    expect(out).toContain(`+ link minimal-diff -> ${REPO}/config/agents/skills/minimal-diff`);
+    expect(out).toContain(`+ link skill-author -> ${REPO}/config/agents/skills/skill-author`);
 
     applyPlan(before);
 

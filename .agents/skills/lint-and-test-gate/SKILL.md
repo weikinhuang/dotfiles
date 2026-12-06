@@ -11,8 +11,7 @@ description:
 # Lint and Test Gate
 
 Every change to shell, bats, or TypeScript in this repo has a specific gate command. Run it, quote the last few lines of
-pass output, then claim the change is done. This is the repo-specific instance of the harness-agnostic
-`verify-before-claim` skill.
+pass output, then claim the change is done.
 
 ## The gate table
 
