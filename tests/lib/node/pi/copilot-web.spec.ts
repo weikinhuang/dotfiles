@@ -364,6 +364,11 @@ describe('postCopilotResponses', () => {
   test('turns HTTP errors into a message with an auth hint for 401/403', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"error":"bad token"}', { status: 401 }));
     await expect(postCopilotResponses(endpoint, {}, { fetchImpl })).rejects.toThrow(/HTTP 401 \(sign in .*bad token/);
+    fetchImpl.mockResolvedValueOnce(new Response('', { status: 401 }));
+    await expect(postCopilotResponses(endpoint, {}, { fetchImpl })).rejects.toMatchObject({
+      name: 'CopilotHttpError',
+      status: 401,
+    });
     fetchImpl.mockResolvedValue(new Response('boom', { status: 500 }));
     await expect(postCopilotResponses(endpoint, {}, { fetchImpl })).rejects.toThrow(
       /^Copilot \/responses returned HTTP 500: boom$/,

@@ -510,6 +510,17 @@ function httpErrorMessage(status: number, bodyText: string): string {
   return `Copilot /responses returned HTTP ${status}${hint}${detail ? `: ${detail}` : ''}`;
 }
 
+/** Non-2xx reply from a Copilot API call; `status` lets callers retry or re-route. */
+export class CopilotHttpError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'CopilotHttpError';
+  }
+}
+
 /** POST a Responses body and return the parsed JSON. Throws on HTTP errors, timeouts, and aborts. */
 export async function postCopilotResponses(
   endpoint: CopilotEndpoint,
@@ -526,7 +537,7 @@ export async function postCopilotResponses(
     signal,
   });
   const text = await response.text();
-  if (!response.ok) throw new Error(httpErrorMessage(response.status, text));
+  if (!response.ok) throw new CopilotHttpError(response.status, httpErrorMessage(response.status, text));
   try {
     return JSON.parse(text) as unknown;
   } catch {

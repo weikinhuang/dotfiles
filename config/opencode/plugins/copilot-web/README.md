@@ -32,25 +32,36 @@ keep both tools on for every provider.
 ## Credentials and model
 
 Credentials come from opencode's `github-copilot` integration (`ctx.integration.connection.active` / `.resolve`): the
-stored GitHub OAuth token is the bearer and `metadata.apiEndpoint` is the host (`copilot-api.<host>` for an
-`enterpriseUrl`, else `https://api.githubcopilot.com`). Searches always run on `model` (default `gpt-6-luna`), not the
-session model, because only Copilot's GPT Responses models have `web_search`. Each call is one Copilot request on that
-model; plans and org policies can disable web search.
+stored GitHub OAuth token is the bearer, and the host is looked up from GitHub's `copilot_internal/user`
+(`endpoints.api`), like opencode's own Copilot provider, so every plan (Free, Pro, Pro+, Business, Enterprise, GitHub
+Enterprise data residency) reaches its own host. The stored `metadata.apiEndpoint` goes stale when an account changes
+plan (the old host then returns 401), so it is only the fallback (then `copilot-api.<host>` for an `enterpriseUrl`, else
+`https://api.githubcopilot.com`).
+
+Searches always run on `model` (default `gpt-6-luna`), not the session model, because only Copilot's GPT Responses
+models have `web_search`. Plans differ in which models they offer and admins can disable models, so the plugin reads the
+account's `/models` list and, when `model` is not offered, uses the first offered of `gpt-6-luna`, `gpt-5.6-luna`,
+`gpt-6-sol`, `gpt-5.6-sol`. The host and model are resolved once per token and reused; a 401 re-resolves them and
+retries once. Each call is one Copilot request on that model; org policies can still disable web search.
+
+opencode reports every `websearch` backend failure as a generic "Unable to search the web", so the plugin appends the
+real reason (with tool, HTTP status, model, and host) to the `log` file as JSONL. Check it first when web search breaks.
 
 ## Options
 
 Set options with a plugin entry in `opencode.jsonc` (see [Install](../README.md#install)). Every option also has an
 `OPENCODE_COPILOT_WEB_*` environment override, which wins over the option.
 
-| Option          | Env override                          | Default          | Effect                                                  |
-| --------------- | ------------------------------------- | ---------------- | ------------------------------------------------------- |
-| `enabled`       | `OPENCODE_COPILOT_WEB_ENABLED`        | `true`           | `false` disables the plugin entirely.                   |
-| `websearch`     | `OPENCODE_COPILOT_WEB_WEBSEARCH`      | `true`           | Register the `copilot` websearch backend.               |
-| `setDefault`    | `OPENCODE_COPILOT_WEB_SET_DEFAULT`    | `true`           | Make it the default backend when none is selected.      |
-| `fetchTool`     | `OPENCODE_COPILOT_WEB_FETCH_TOOL`     | `true`           | Register the `copilot_web_fetch` tool.                  |
-| `model`         | `OPENCODE_COPILOT_WEB_MODEL`          | `gpt-6-luna`     | Copilot Responses model that runs searches and fetches. |
-| `timeoutMs`     | `OPENCODE_COPILOT_WEB_TIMEOUT_MS`     | `120000`         | Per-call timeout; calls also abort with the tool call.  |
-| `integrationID` | `OPENCODE_COPILOT_WEB_INTEGRATION_ID` | `github-copilot` | opencode integration whose active connection is used.   |
+| Option          | Env override                          | Default                                                                | Effect                                                                                                     |
+| --------------- | ------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `enabled`       | `OPENCODE_COPILOT_WEB_ENABLED`        | `true`                                                                 | `false` disables the plugin entirely.                                                                      |
+| `websearch`     | `OPENCODE_COPILOT_WEB_WEBSEARCH`      | `true`                                                                 | Register the `copilot` websearch backend.                                                                  |
+| `setDefault`    | `OPENCODE_COPILOT_WEB_SET_DEFAULT`    | `true`                                                                 | Make it the default backend when none is selected.                                                         |
+| `fetchTool`     | `OPENCODE_COPILOT_WEB_FETCH_TOOL`     | `true`                                                                 | Register the `copilot_web_fetch` tool.                                                                     |
+| `model`         | `OPENCODE_COPILOT_WEB_MODEL`          | `gpt-6-luna`                                                           | Preferred Copilot Responses model for searches and fetches; falls back when the account does not offer it. |
+| `timeoutMs`     | `OPENCODE_COPILOT_WEB_TIMEOUT_MS`     | `120000`                                                               | Per-call timeout; calls also abort with the tool call.                                                     |
+| `integrationID` | `OPENCODE_COPILOT_WEB_INTEGRATION_ID` | `github-copilot`                                                       | opencode integration whose active connection is used.                                                      |
+| `log`           | `OPENCODE_COPILOT_WEB_LOG`            | `$XDG_STATE_HOME/opencode/copilot-web.log` (else `~/.local/state/...`) | Failure log (JSONL, rotated at 1 MiB); `off` disables.                                                     |
 
 ## Limitations
 
