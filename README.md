@@ -257,6 +257,14 @@ $ ./dev/lint-shell.sh
 OK
 ```
 
+Markdown is linted with `npm run markdownlint:check`. The private `@public-projects/agents-tooling` package adds custom
+rules for `AGENTS.md` files and skills when installed; it is optional, so install it without touching `package.json`
+(rerun after `npm ci`) from its git URL:
+
+```bash
+npm install --no-save git+<agents-tooling git URL>
+```
+
 ### Layout
 
 The loader recognizes the following phase files in `dotenv/` and in any active platform-specific subdirectory. Only

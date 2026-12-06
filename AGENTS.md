@@ -10,23 +10,26 @@ Cross-platform bash dotfiles for Linux, macOS, and WSL. Shell scripts, git utili
 - `./dev/test-bats-docker.sh tests/dotenv/bin/git-sync.bats` -- run a single test file
 - `./dev/test-bats.sh` -- run tests locally (requires apt-installed bats, bats-support, bats-assert)
 - `npm test` -- run the vitest suite for TypeScript helpers under `lib/node/`
+- `npm run markdownlint:check` -- lint all Markdown
+- `npm install --no-save git+<agents-tooling git URL>` -- add the optional private agents-tooling guides and
+  markdownlint rules without touching `package.json`; rerun after `npm ci`
 
 ## Directory map
 
-| Path                        | Purpose                                                                                                                                                                                                           |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dotenv/`                   | Core shell environment ([dotenv/AGENTS.md](./dotenv/AGENTS.md)): aliases, functions, exports, completions, prompt. Per-platform subdirs `darwin/`, `linux/`, `wsl/`, `wsl2/`, `ssh/`, `tmux/` load conditionally. |
-| `dotenv/bin/`               | Git subcommands and CLI utilities added to `$PATH`                                                                                                                                                                |
-| `dotenv/lib/`               | Internal loader and utility libraries                                                                                                                                                                             |
-| `plugins/`                  | Numbered shell plugins loaded near end of init ([plugins/AGENTS.md](./plugins/AGENTS.md))                                                                                                                         |
-| `external/`                 | Vendored third-party scripts ([external/AGENTS.md](./external/AGENTS.md)) -- do not edit in place                                                                                                                 |
-| `lib/`                      | Pure TypeScript helpers shared across extensions and session-usage CLIs ([lib/AGENTS.md](./lib/AGENTS.md))                                                                                                        |
-| `tests/`                    | Bats test files mirroring `dotenv/` structure ([tests/AGENTS.md](./tests/AGENTS.md)); TypeScript specs (`*.spec.ts`) for `lib/node/` helpers run by vitest                                                        |
-| `tests/helpers/common.bash` | Shared test setup: mock stubs, git helpers, isolated HOME                                                                                                                                                         |
-| `config/`                   | Non-shell config files and per-tool tooling ([config/AGENTS.md](./config/AGENTS.md)); pi extensions / skills / agents live under [config/pi/](./config/pi/README.md)                                              |
-| `utils/`                    | Platform setup guides and native wrappers ([utils/README.md](./utils/README.md))                                                                                                                                  |
-| `dev/`                      | Developer tooling: lint, test runners, Dockerfile                                                                                                                                                                 |
-| `bootstrap.sh`              | Installer that symlinks dotfiles into `$HOME`                                                                                                                                                                     |
+| Path                        | Purpose                                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dotenv/`                   | Core shell environment ([dotenv/AGENTS.md](./dotenv/AGENTS.md)): aliases, functions, exports, completions, prompt, and per-platform subdirs.                         |
+| `dotenv/bin/`               | Git subcommands and CLI utilities added to `$PATH`                                                                                                                   |
+| `dotenv/lib/`               | Internal loader and utility libraries                                                                                                                                |
+| `plugins/`                  | Numbered shell plugins loaded near end of init ([plugins/AGENTS.md](./plugins/AGENTS.md))                                                                            |
+| `external/`                 | Vendored third-party scripts ([external/AGENTS.md](./external/AGENTS.md)) -- do not edit in place                                                                    |
+| `lib/`                      | Pure TypeScript helpers shared across extensions and session-usage CLIs ([lib/AGENTS.md](./lib/AGENTS.md))                                                           |
+| `tests/`                    | Bats test files mirroring `dotenv/` structure ([tests/AGENTS.md](./tests/AGENTS.md)); TypeScript specs (`*.spec.ts`) for `lib/node/` helpers run by vitest           |
+| `tests/helpers/common.bash` | Shared test setup: mock stubs, git helpers, isolated HOME                                                                                                            |
+| `config/`                   | Non-shell config files and per-tool tooling ([config/AGENTS.md](./config/AGENTS.md)); pi extensions / skills / agents live under [config/pi/](./config/pi/README.md) |
+| `utils/`                    | Platform setup guides and native wrappers ([utils/README.md](./utils/README.md))                                                                                     |
+| `dev/`                      | Developer tooling: lint, test runners, Dockerfile                                                                                                                    |
+| `bootstrap.sh`              | Installer that symlinks dotfiles into `$HOME`                                                                                                                        |
 
 ## Key patterns
 
@@ -117,3 +120,7 @@ dotenv layout files without updating `dotenv/lib/load.sh`; use em-dashes (`—`)
 - [README.md](./README.md) -- installation, configuration, hooks, file loading order
 - [config/README.md](./config/README.md) -- non-shell tool configuration index (claude, codex, pi, git, vim, tmux, …)
 - [utils/README.md](./utils/README.md) -- platform setup guides (macOS, WSL, Termux) and native wrappers
+- [Documentation authoring guide](node_modules/@public-projects/agents-tooling/guides/authoring-guide.md) - Read before
+  creating or editing any `AGENTS.md` or file under `docs/` (optional package, see Commands)
+- [Skill authoring guide](node_modules/@public-projects/agents-tooling/guides/skill-authoring-guide.md) - Read before
+  creating or editing a skill under `.agents/skills/` (optional package, see Commands)

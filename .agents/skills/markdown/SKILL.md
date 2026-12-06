@@ -42,13 +42,12 @@ Stop and defer when the task is governed by a more specific skill:
 
 Three config files drive the rules; do not duplicate or override them in prose, just satisfy them.
 
-| File                           | What it sets                                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `.markdownlint.jsonc`          | `default: true` (all standard rules), MD013 line length 120 (code/tables exempt), MD024 siblings-only |
-| `.markdownlint-cli2.jsonc`     | Loads custom `authoring-guide` + `skill-authoring-guide` rule packs, honors `.gitignore`              |
-| `oxfmt.config.ts`              | `proseWrap: 'always'`, `printWidth: 120`, `singleQuote: true`, `trailingComma: 'all'`                 |
-| `lint-staged.config.mjs`       | On commit: `markdownlint-cli2 --fix --no-globs` then `oxfmt` for `*.{md,mdc}`                         |
-| `research/.markdownlint.jsonc` | Research subtree relaxes MD013 to 1200 and disables MD034 -- only applies under `research/`           |
+| File                           | What it sets                                                                                                                                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.markdownlint-cli2.mjs`       | All rule settings: `default: true`, MD013 line length 120 (code/tables exempt), MD024 siblings-only; adds the `authoring-guide` + `skill-authoring-guide` rules and their hosted-profile settings when the optional package is installed |
+| `oxfmt.config.ts`              | `proseWrap: 'always'`, `printWidth: 120`, `singleQuote: true`, `trailingComma: 'all'`                                                                                                                                                    |
+| `lint-staged.config.mjs`       | On commit: `markdownlint-cli2 --fix --no-globs` then `oxfmt` for `*.{md,mdc}`                                                                                                                                                            |
+| `research/.markdownlint.jsonc` | Research subtree relaxes MD013 to 1200 and disables MD034 -- only applies under `research/`                                                                                                                                              |
 
 `plans/**` is in the markdownlint `ignores` list, so plan files do not get linted on commit. Still wrap at 120 and use
 the same conventions; the lint exemption is for in-flight drafting, not a license to ship malformed prose.
