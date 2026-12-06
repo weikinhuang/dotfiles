@@ -1,11 +1,10 @@
 ---
 name: doc-sync
-description:
-  'WHAT: Keep REFERENCE.md and the README.md Configuration Options table in lockstep with the public shell surface of
-  this dotfiles repo. WHEN: User adds, renames, or removes an alias, shell function, environment variable, git
-  subcommand, hook, prompt option, plugin-exposed behavior, command on PATH, or a DOT_ / BASHRC_ startup variable.
-  DO-NOT: Update only one of REFERENCE.md and README.md when both apply; do not touch either file for purely internal
-  helpers, refactors, or non-user-facing changes.'
+description: >-
+  Keeps REFERENCE.md and the README.md Configuration Options table in lockstep with this dotfiles repo's public shell
+  surface. Use when adding, renaming, or removing an alias, shell function, environment variable, git subcommand, hook,
+  prompt option, plugin-exposed behavior, command on PATH, or a DOT_ or BASHRC_ startup variable; update both files when
+  both apply. Not for purely internal helpers, refactors, or non-user-facing changes.
 ---
 
 # Doc sync for the public shell surface

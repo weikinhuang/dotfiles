@@ -1,11 +1,10 @@
 ---
 name: markdown
-description:
-  'WHAT: Author and edit markdown in this dotfiles repo so it conforms to the project markdownlint config and oxfmt
-  prose-wrap settings, and runs through `markdownlint-cli2 --fix` and `oxfmt` cleanly. WHEN: User asks to write, edit,
-  restructure, or fix lint on any `.md` / `.mdc` file. Defer to the more specific `commit-message`, `doc-sync`, or
-  skill/plan/AGENTS authoring guides when those apply. DO-NOT: Run prettier instead of oxfmt, mass-rewrap mid-edit, or
-  add a `README.md` inside a skill folder.'
+description: >-
+  Writes and edits Markdown in this dotfiles repo so it passes the project markdownlint config and oxfmt prose wrapping,
+  using `markdownlint-cli2 --fix` and `oxfmt` (not prettier). Use when writing, editing, restructuring, or fixing lint
+  on any `.md` or `.mdc` file. Defer to `commit-message`, `doc-sync`, or the skill, plan, and AGENTS.md authoring guides
+  when they apply.
 ---
 
 # Markdown authoring and linting
@@ -42,13 +41,12 @@ Stop and defer when the task is governed by a more specific skill:
 
 Three config files drive the rules; do not duplicate or override them in prose, just satisfy them.
 
-| File                           | What it sets                                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `.markdownlint.jsonc`          | `default: true` (all standard rules), MD013 line length 120 (code/tables exempt), MD024 siblings-only |
-| `.markdownlint-cli2.jsonc`     | Loads custom `authoring-guide` + `skill-authoring-guide` rule packs, honors `.gitignore`              |
-| `oxfmt.config.ts`              | `proseWrap: 'always'`, `printWidth: 120`, `singleQuote: true`, `trailingComma: 'all'`                 |
-| `lint-staged.config.mjs`       | On commit: `markdownlint-cli2 --fix --no-globs` then `oxfmt` for `*.{md,mdc}`                         |
-| `research/.markdownlint.jsonc` | Research subtree relaxes MD013 to 1200 and disables MD034 -- only applies under `research/`           |
+| File                                | What it sets                                                                                                                                                                                                                             |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.markdownlint-cli2.mjs`            | All rule settings: `default: true`, MD013 line length 120 (code/tables exempt), MD024 siblings-only; adds the `authoring-guide` + `skill-authoring-guide` rules and their hosted-profile settings when the optional package is installed |
+| `oxfmt.config.ts`                   | `proseWrap: 'always'`, `printWidth: 120`, `singleQuote: true`, `trailingComma: 'all'`                                                                                                                                                    |
+| `lint-staged.config.mjs`            | On commit: `markdownlint-cli2 --fix --no-globs` then `oxfmt` for `*.{md,mdc}`                                                                                                                                                            |
+| `<folder>/.markdownlint-cli2.jsonc` | Optional folder override as `{ "config": { ... } }`; merges with the root config. A `.markdownlint.*` file would replace it, so lint rejects those                                                                                       |
 
 `plans/**` is in the markdownlint `ignores` list, so plan files do not get linted on commit. Still wrap at 120 and use
 the same conventions; the lint exemption is for in-flight drafting, not a license to ship malformed prose.

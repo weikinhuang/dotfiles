@@ -1,13 +1,11 @@
 ---
 name: ai-skill-eval
 disable-model-invocation: true
-description:
-  'WHAT: Use the `ai-skill-eval` CLI to validate that an AI model (especially a small local one) actually follows a
-  SKILL.md - run per-skill evals through a driver, grade TRIGGER detection + expectation match, and read the report.
-  WHEN: you drafted or edited a SKILL.md, want proof a skill still works after a rewrite, or want to regression-test a
-  whole skill set against a new model. DO-NOT: skip positive + negative evals; claim a skill is validated without
-  quoting the report; rely on the deterministic keyword-match grade when a subjective rubric is at stake - use
-  `--critic-cmd` instead.'
+description: >-
+  Validates that a model, especially a small local one, follows a SKILL.md by running the `ai-skill-eval` CLI: run
+  positive and near-miss evals through a driver, grade trigger detection and expectations, and read the report. Use
+  after drafting or editing a skill, to prove a rewrite did not regress, or to regression-test a skill set against a new
+  model. Quote the report before calling a skill validated, and use `--critic-cmd` when expectations need judgment.
 ---
 
 # ai-skill-eval
@@ -19,7 +17,7 @@ the author gets fast signal on whether a small model can actually follow what th
 ## When to reach for this skill
 
 - You drafted a new SKILL.md and want proof a small model reads it correctly.
-- You edited an existing skill's WHAT / WHEN / DO-NOT and want to confirm the change didn't regress trigger detection.
+- You edited an existing skill's description and want to confirm the change didn't regress trigger detection.
 - Someone asks "does this skill still work against model X?" - run the eval with `--model X`.
 - You want to extend coverage by adding more scenarios to an existing skill's `evals/evals.json`.
 
@@ -41,7 +39,7 @@ Skip this skill when:
 
 Each skill gets one `evals/evals.json` file sibling to its `SKILL.md`. The file has two kinds of entries per skill:
 
-- **Positive eval**: a realistic scenario where the skill's WHEN clause _should_ fire.
+- **Positive eval**: a realistic scenario where the skill's description _should_ fire.
 - **Negative eval**: a near-miss scenario where the skill should _not_ fire (prevents over-triggering).
 
 ```json
@@ -105,6 +103,11 @@ For each discovered skill that has `evals/evals.json`:
 3. Parses the reply, grades `TRIGGER` exact-match and `expectations` via keyword-match.
 4. Writes a markdown report to stdout.
 
+The prompt embeds the whole SKILL.md (frontmatter and body), so `run` measures behavior with the skill already loaded,
+not whether a host would pick the skill from its description alone. `optimize` builds the same full-skill prompt with
+only the description swapped, so its trigger rate is also a skill-loaded measure; no subcommand tests the description in
+isolation.
+
 Expected first run: ~15–20 seconds per eval against qwen3 on the local llama-cpp server.
 
 ### Narrow the run
@@ -135,7 +138,7 @@ ai-skill-eval run --driver codex --model gpt-5-codex
 ai-skill-eval run --driver-cmd 'ollama run llama3 < "$AI_SKILL_EVAL_PROMPT_FILE"'
 ```
 
-`rerun` REQUIRES the `SKILL:EVAL_ID` form (colon + eval id) - `rerun plugin-conventions` alone is a usage error. If you
+`rerun` requires the `SKILL:EVAL_ID` form (colon + eval id) - `rerun plugin-conventions` alone is a usage error. If you
 want to re-run the whole skill, use `run plugin-conventions` instead.
 
 ### Re-grade without re-running
@@ -180,7 +183,7 @@ ai-skill-eval report plugin-conventions
 
 Every grade file includes:
 
-- `trigger_pass` - hard signal. If this is ever false, the skill's WHEN clause is ambiguous. Revise before shipping.
+- `trigger_pass` - hard signal. If this is ever false, the skill's description is ambiguous. Revise before shipping.
 - `expectation_pass` / `expectation_total` - soft signal under deterministic grading; hard signal under critic.
 - `reason` / `next_step` - the model's actual reply, useful for reading why a grade came out the way it did.
 - `grader` - `"deterministic"` or `"critic"`, so you know which verdict you're looking at.
@@ -191,9 +194,9 @@ Every grade file includes:
 2. Under critic: `expectation_pass / expectation_total >= 0.85` with `flaws` addressed or documented.
 3. The `NEXT_STEP` text for each positive eval names the specific commands/paths/conventions the skill taught.
 
-If (1) fails, the skill's WHEN clause is wrong or weak - rewrite it, don't patch around it. If (2) or (3) fails, the
-skill's DO list isn't emphatic enough - check if a rule is buried in prose; promote it into a dedicated section with a
-canonical example.
+If (1) fails, the skill's description is wrong or weak - rewrite it, don't patch around it. If (2) or (3) fails, make
+the missed rule concrete (the exact command, path, or a short example) and move it earlier in the skill; do not add
+emphasis such as bold or all-caps.
 
 ## Iteration workflow
 
@@ -204,8 +207,8 @@ canonical example.
    - Read the `NEXT_STEP` text carefully - what did the model miss?
    - If the miss is in the skill's wording, revise the skill. Common fixes:
      - Canonical commands that paraphrased away → promote to an explicit code block.
-     - Rules that got dropped → split into their own named section.
-     - Over-triggering → tighten the WHEN clause with an explicit exclusion.
+     - Rules that got dropped → make them concrete (exact command, path, or example) and move them earlier.
+     - Over-triggering → make the description more specific or add a "Not for X" clause.
    - If the miss is genuinely a model limitation unlikely to improve, write a more permissive expectation or document
      the limitation.
 5. `ai-skill-eval rerun <skill>:<failed-eval-id>` to confirm the fix.
@@ -287,4 +290,11 @@ out of the box for comparing two optimizer iterations.
 | Want subjective grading                              | add `--critic-cmd 'claude -p "$(cat "$AI_SKILL_EVAL_PROMPT_FILE")" --bare'`                       |
 | Drive a non-pi/claude model                          | `--driver-cmd 'your-wrapper.sh'` where the wrapper reads `$AI_SKILL_EVAL_PROMPT_FILE`             |
 | Machine-readable grades for CI                       | `ai-skill-eval report --json`                                                                     |
+| Check frontmatter without calling a driver           | `ai-skill-eval validate [<skill>]`                                                                |
+| Compare against no skill loaded                      | add `--baseline` to `run` (adds a `without_skill` variant and a delta column)                     |
+| Aggregate stats over existing grades                 | `ai-skill-eval benchmark [<skill>]` (writes `benchmark.json` + `benchmark.md`; no driver calls)   |
+| Diff two iterations' results                         | `ai-skill-eval report <skill> --iteration N --compare-to M`                                       |
+| Blind A/B judgment of two iterations                 | `ai-skill-eval compare <skill> --iterations A,B --critic-cmd '...'`                               |
+| Explain why one iteration beat the other             | `ai-skill-eval analyze <skill> --iterations A,B --critic-cmd '...'` (after `compare`)             |
+| Tune the description's trigger rate                  | `ai-skill-eval optimize <skill>` (add `--write` to update the frontmatter)                        |
 | Write the first eval                                 | See the JSON schema in the "Authoring evals" section above - one positive, one negative, minimum. |
