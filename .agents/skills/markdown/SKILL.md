@@ -1,11 +1,10 @@
 ---
 name: markdown
-description:
-  'WHAT: Author and edit markdown in this dotfiles repo so it conforms to the project markdownlint config and oxfmt
-  prose-wrap settings, and runs through `markdownlint-cli2 --fix` and `oxfmt` cleanly. WHEN: User asks to write, edit,
-  restructure, or fix lint on any `.md` / `.mdc` file. Defer to the more specific `commit-message`, `doc-sync`, or
-  skill/plan/AGENTS authoring guides when those apply. DO-NOT: Run prettier instead of oxfmt, mass-rewrap mid-edit, or
-  add a `README.md` inside a skill folder.'
+description: >-
+  Writes and edits Markdown in this dotfiles repo so it passes the project markdownlint config and oxfmt prose wrapping,
+  using `markdownlint-cli2 --fix` and `oxfmt` (not prettier). Use when writing, editing, restructuring, or fixing lint
+  on any `.md` or `.mdc` file. Defer to `commit-message`, `doc-sync`, or the skill, plan, and AGENTS.md authoring guides
+  when they apply.
 ---
 
 # Markdown authoring and linting

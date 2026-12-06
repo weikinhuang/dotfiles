@@ -15,7 +15,10 @@ sibling `.md` file (the deep reference doc). Pure logic extracts into `lib/node/
 `tests/lib/node/pi/`. This skill captures the repo-specific conventions on top of pi's public extension API.
 
 Read [references/extension-conventions.md](references/extension-conventions.md) before adding an env knob or config
-file, a slash command, a subagent spawn, or a tool that returns images or other large results.
+file, a slash command, a subagent spawn, a tool that returns images or other large results, a `session_shutdown`
+handler, a pi state or config path, or a security gate. Read
+[references/cache-reminders.md](references/cache-reminders.md) before adding or changing a context-reminder producer or
+a final-context hook.
 
 ## When this applies
 

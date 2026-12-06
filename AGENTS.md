@@ -51,24 +51,11 @@ Plugins live in `plugins/` with numeric prefixes controlling load order (e.g. `0
 
 ### Bin scripts
 
-Scripts in `dotenv/bin/` and platform `bin/` dirs are added to `$PATH`. Git subcommands use the naming convention
-`git-<name>` and are invoked as `git <name>`. Private internal scripts not intended for direct user invocation use a
-`__` prefix (e.g. `__sshd-auto-start`). Include `#!/usr/bin/env bash` and `set -euo pipefail`.
-
-For helper functions inside standalone `bin/` scripts, prefer plain helper names by default. Reserve script-specific
-prefixes only when they materially improve clarity or avoid collisions during test sourcing.
-
-Argument parsing patterns - use `genpasswd` as the reference implementation:
-
-- **Help-only** (no other flags): use a leading `case "${1:-}" in -h | --help) ... esac`
-- **Multiple options**: use a `while [[ $# -gt 0 ]]; do case "$1" in` loop with `shift`; support both `--flag value` and
-  `--flag=value` forms; print an error and exit 1 on unknown args; always `exit 0` after `print_help`
-
-Every new bin script ships with a matching bash completion file under the sibling `completion/` directory:
-`dotenv/bin/foo` → `dotenv/completion/foo.bash`, `dotenv/wsl/bin/foo` → `dotenv/wsl/completion/foo.bash`, etc. Use a
-small `_dot_<name>()` function with `complete -F` for scripts that have positional args, flag values, or subcommand
-verbs; use the `complete -W "..."` shortcut for flag-only or trivial wrappers (add `-o default` if file completion
-should still kick in for non-flag words). Private `__`-prefixed scripts don't need completions.
+Scripts in `dotenv/bin/` and platform `bin/` dirs are added to `$PATH`. Git subcommands are named `git-<name>` and run
+as `git <name>`; private internal scripts use a `__` prefix (e.g. `__sshd-auto-start`). Include `#!/usr/bin/env bash`
+and `set -euo pipefail`. Every public script ships with a sibling `completion/<name>.bash`. Read the
+`bin-script-scaffold` skill before adding or changing a bin script: it holds the `genpasswd` argument-parsing pattern,
+helper naming, and completion shapes.
 
 ### Tests
 

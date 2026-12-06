@@ -9,6 +9,9 @@ that folder's `AGENTS.md` to keep the always-loaded file small. Read the section
 - [Slash command conventions](#slash-command-conventions)
 - [Subagent session transcripts](#subagent-session-transcripts)
 - [Large or persistent tool results](#large-or-persistent-tool-results)
+- [Lifecycle](#lifecycle)
+- [Filesystem paths](#filesystem-paths)
+- [Security gates in subagent sessions](#security-gates-in-subagent-sessions)
 
 ## Configuration knobs
 
@@ -131,7 +134,10 @@ completion plus at least one level-2 resolver (including that the returned `valu
 Every extension that spawns a child `AgentSession` - through `runOneShotAgent`
 ([`lib/node/pi/subagent/spawn.ts`](../../../../lib/node/pi/subagent/spawn.ts)), `createAgentSession`, or any future
 helper - **must** pass an explicit disk-backed `SessionManager`. Never accept the runOneShotAgent default
-(`SessionManager.inMemory(cwd)`) and never call `SessionManager.inMemory(...)` from a spawn site.
+(`SessionManager.inMemory(cwd)`) and never call `SessionManager.inMemory(...)` from a spawn site. In-memory sessions
+drop the child's transcript at exit, which breaks cost attribution
+([`session-usage.ts`](../../../../config/pi/session-usage.ts), `dotenv/bin/ai-tool-usage`) and leaves no trace for a
+postmortem.
 
 **How to apply.** Resolve the directory through the shared helper, then wrap with the runtime
 `SessionManager.create(...)`:
@@ -192,3 +198,60 @@ If your extension emits large/persistent results, give the model (and yourself) 
 See the project memory `image-context-cost-discipline-for-comfyui-opus-sessions` for the operational usage rules. Note
 the dynamic `generate_image` schema is **not** a cache problem: tool defs are built once at load and cached on their own
 breakpoint.
+
+## Lifecycle
+
+Any extension that **mounts a UI surface** (`ctx.ui.setHeader` / `setFooter` / `setWidget` / `setStatus` /
+`setEditorComponent`), **holds a timer** (`setInterval` / `setTimeout`), **opens a watcher** (`fs.watch` / a websocket /
+an event subscription), or **starts a child process** registers a `pi.on('session_shutdown', …)` handler that releases
+that resource. `/reload` routes through `session_shutdown` → `session_start`, so anything left mounted or ticking after
+shutdown leaks across the reload (a stale widget claiming a status slot, a spinner interval bound to a replaced `ctx`, a
+child still draining stdout). The shutdown handler is the only teardown hook that fires on both `/reload` and a real
+session end.
+
+Rules for the handler:
+
+- **Idempotent and never-throwing.** Wrap each risky release in its own `try/catch`; a shutdown handler that throws can
+  wedge pi's exit. Clearing a UI slot you never mounted is a safe no-op, so unconditional `setStatus(key, undefined)` /
+  `setWidget(key, undefined)` is fine.
+- **Guard UI calls with `ctx.hasUI`.** In print / RPC / `--no-session` modes there is no UI to release.
+- **Drop captured `ctx` and session-scoped state** (caches, registries, the last-seen `ctx.ui` ref) so the next
+  `session_start` rebuilds from scratch instead of reusing a stale closure.
+- **Don't add a handler for pure module-level constants or prompt addenda.** A `Map`/`Set` that is recomputed per call,
+  a static prompt string, or a per-call config load holds no durable resource - a shutdown handler there only bloats the
+  file without preventing a leak.
+
+Reference implementations: [`bg-bash.ts`](../../../../config/pi/extensions/bg-bash.ts) (SIGTERM every live child with a
+grace window), [`subagent.ts`](../../../../config/pi/extensions/subagent.ts) (abort + drain background children, cancel
+linger timers), [`avatar.ts`](../../../../config/pi/extensions/avatar.ts) /
+[`waveform-indicator.ts`](../../../../config/pi/extensions/waveform-indicator.ts) (unmount widget + clear animation
+timers + reset state), and [`scheduled-prompts.ts`](../../../../config/pi/extensions/scheduled-prompts.ts) (clear the
+pending timer, keeping session schedules across a `reload` but dropping them on a real end).
+
+## Filesystem paths
+
+Never build a pi state/config path with a raw `join(homedir(), '.pi', 'agent', …)` or `join(cwd, '.pi', …)`. Those two
+literals silently ignore `PI_CODING_AGENT_DIR` and drift from every other store. Use the pure helpers in
+[`pi-paths.ts`](../../../../lib/node/pi/pi-paths.ts) so path resolution stays consistent and honors the agent-dir
+override:
+
+- **User-scope (agent dir).** `piAgentPath(...segments)` for a file/dir under the agent dir; `piAgentDir(env?, home?)`
+  when you need the dir itself (both honor `PI_CODING_AGENT_DIR`, falling back to `~/.pi/agent`). For a config reader
+  that injects `home` for tests, use `piAgentDir(process.env, home)` - test injection still works when the env is unset.
+- **Project-scope.** `piProjectPath(cwd, ...segments)` for `<cwd>/.pi/<...>`; `piProjectDir(cwd)` for the `<cwd>/.pi`
+  dir. These move with the repo folder (no slug), so they are already rename-safe.
+- **Session/cwd-slug bucketing.** `cwdSlug(cwd)` is the canonical pi session-dir slug; `slugFromEnv(envValue, cwd)` is
+  the shared "env override, else cwd slug" resolver every slug-keyed store uses (`PI_MEMORY_PROJECT_SLUG`,
+  `PI_SUBAGENT_SESSION_SLUG`, …) so the rename-safety override contract stays uniform.
+- **The effective session dir.** Prefer `ctx.sessionManager.getSessionDir()` at runtime over recomputing it - it already
+  encodes the slug (or the verbatim `--session-dir`), so anything anchored on it follows `--session-dir` for free (base
+  moves, layout stays). Anchor: `subagent`'s child-transcript tree.
+
+## Security gates in subagent sessions
+
+Security-gate extensions (`bash-permissions.ts`, `filesystem.ts`, `sandbox.ts`) register a hook-only factory via
+[`registerSubagentInjection`](../../../../lib/node/pi/subagent/extension-injection.ts) on extension load, so spawned
+subagent sessions (`runOneShotAgent`, the `subagent` extension's inline `DefaultResourceLoader`) automatically apply the
+parent's `tool_call` gate to child bash / read / write / edit calls. The factory mounts only the `tool_call` handler -
+no slash commands, no statusline glue. New security-channel extensions follow the same pattern; non-security extensions
+do not.
