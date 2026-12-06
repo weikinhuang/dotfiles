@@ -24,7 +24,9 @@
   "include": [
     // multiline
     "**/*.ts",
-    "**/*.mts"
+    "**/*.mts",
+    // Imports node: modules; typed so oxlint's type-aware rules can check it.
+    ".markdownlint-cli2.mjs"
   ],
   "exclude": [
     "node_modules",

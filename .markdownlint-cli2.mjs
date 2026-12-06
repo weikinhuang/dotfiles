@@ -1,6 +1,44 @@
 // markdownlint rule settings for the whole repo (no .markdownlint.* files, which would replace this `config`).
 // @public-projects/agents-tooling is private and installed by hand with `npm install --no-save`, so its custom rules
 // and their hosted-profile settings are added only when it resolves.
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+
+// A .markdownlint.* file replaces this whole `config` for its subtree instead of merging, silently dropping the
+// settings below. Fail loudly; folder overrides belong in a nested .markdownlint-cli2.jsonc `config`, which merges.
+// Only files git would track are checked, so ignored output folders cannot trip it; without git the check is skipped.
+/** @type {string[]} */
+let replacingConfigs = [];
+try {
+  const listed = execFileSync(
+    'git',
+    [
+      '-C',
+      repoRoot,
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      ...['jsonc', 'json', 'yaml', 'yml'].map((ext) => `:(glob)**/.markdownlint.${ext}`),
+    ],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  replacingConfigs = listed.split('\0').filter((file) => file && existsSync(new URL(file, import.meta.url)));
+} catch {
+  // git unavailable or not a work tree.
+}
+if (replacingConfigs.length > 0) {
+  throw new Error(
+    `${replacingConfigs.join(', ')}: .markdownlint.* files replace the root config in .markdownlint-cli2.mjs instead ` +
+      'of merging with it. Move the overrides into a .markdownlint-cli2.jsonc in the same folder as ' +
+      '{ "config": { ... } }, which merges with the root config, and delete the .markdownlint.* file.',
+  );
+}
 /** @type {Record<string, unknown>} */
 const config = {
   default: true,

@@ -10,7 +10,9 @@ Cross-platform bash dotfiles for Linux, macOS, and WSL. Shell scripts, git utili
 - `./dev/test-bats-docker.sh tests/dotenv/bin/git-sync.bats` -- run a single test file
 - `./dev/test-bats.sh` -- run tests locally (requires apt-installed bats, bats-support, bats-assert)
 - `npm test` -- run the vitest suite for TypeScript helpers under `lib/node/`
-- `npm run markdownlint:check` -- lint all Markdown
+- `npm run markdownlint:check` -- lint all Markdown. Folder-level overrides go in a nested `.markdownlint-cli2.jsonc` as
+  `{ "config": { ... } }`, which merges with the root `.markdownlint-cli2.mjs`; lint fails on any `.markdownlint.*` file
+  because those replace the root config instead
 - `npm install --no-save git+<agents-tooling git URL>` -- add the optional private agents-tooling guides and
   markdownlint rules without touching `package.json`; rerun after `npm ci`
 
