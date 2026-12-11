@@ -28,3 +28,12 @@ vendor/
 
 # Build output
 *.log
+
+# git
+.worktrees
+.claude/worktrees
+.codex/worktrees
+.copilot/worktrees
+.opencode/worktrees
+.pi/worktrees
+.vscode/worktrees
