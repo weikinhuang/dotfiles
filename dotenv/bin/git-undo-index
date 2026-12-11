@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # Discard tracked changes while storing an undo commit in the reflog.
 # SPDX-License-Identifier: MIT
-#
-# @see https://github.com/weikinhuang/git-undo-index/
 
 set -euo pipefail
 IFS=$'\n\t'
