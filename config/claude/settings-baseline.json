@@ -10,7 +10,8 @@
   },
   "attribution": {
     "commit": "",
-    "pr": ""
+    "pr": "",
+    "sessionUrl": false
   },
   "statusLine": {
     "type": "command",
