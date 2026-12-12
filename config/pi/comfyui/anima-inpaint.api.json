@@ -88,7 +88,7 @@
   "20": {
     "inputs": {
       "seed": 494980394101485,
-      "steps": 24,
+      "steps": 10,
       "cfg": 1,
       "sampler_name": "euler",
       "scheduler": "beta",
@@ -115,7 +115,7 @@
   },
   "44": {
     "inputs": {
-      "unet_name": "anima-base-v1.0.safetensors",
+      "unet_name": "anima-turbo-v1.2.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -158,21 +158,10 @@
       "title": "Strip quality/score tags (turbo dislikes them)"
     }
   },
-  "70": {
-    "inputs": {
-      "lora_name": "anima-turbo-lora-v0.2.safetensors",
-      "strength_model": 0.8,
-      "model": ["44", 0]
-    },
-    "class_type": "LoraLoaderModelOnly",
-    "_meta": {
-      "title": "Turbo LoRA (speed)"
-    }
-  },
   "80": {
     "inputs": {
       "enable_fp16_accumulation": true,
-      "model": ["70", 0]
+      "model": ["44", 0]
     },
     "class_type": "ModelPatchTorchSettings",
     "_meta": {
@@ -193,7 +182,7 @@
     },
     "class_type": "TorchCompileModelAdvanced",
     "_meta": {
-      "title": "torch.compile Cosmos Predict2 DiT blocks (after LoRA; dynamic+blocks-only)"
+      "title": "torch.compile Cosmos Predict2 DiT blocks (dynamic+blocks-only)"
     }
   }
 }
