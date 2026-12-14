@@ -241,3 +241,41 @@ describe('applyWindowPass', () => {
     expect(applyWindowPass({ ...base, recapMode: false })).toEqual({ messages, changed: false });
   });
 });
+
+describe('applyWindowPass async roll cadence', () => {
+  const opts = { ...DEFAULT_WINDOW_OPTIONS, userChars: 40, assistantChars: 40 };
+  const pass = (
+    messages: readonly Msg[],
+    dropCutoff: number,
+    committedCutoff: number,
+    recapText: string,
+  ): readonly Msg[] =>
+    applyWindowPass({
+      messages,
+      recapMode: true,
+      dropCutoff,
+      floorCutoff: 0,
+      committedCutoff,
+      recapText,
+      timelineBlock: null,
+      opts,
+    }).messages;
+  const firstDiff = (a: readonly Msg[], b: readonly Msg[]): number => {
+    let i = 0;
+    while (i < Math.min(a.length, b.length) && JSON.stringify(a[i]) === JSON.stringify(b[i])) i++;
+    return i;
+  };
+
+  it('holding the condense edge until the recap lands mutates the front once per roll', () => {
+    const before = transcript(12, 400);
+    const after = transcript(13, 400);
+    // Steady state: recap covers [0,4), [4,12) condensed.
+    const steady = pass(before, 4, 12, 'old recap');
+    // Commit (recap in flight): condense edge held at 12 instead of natural 18.
+    const commit = pass(after, 4, 12, 'old recap');
+    expect(firstDiff(steady, commit)).toBe(steady.length);
+    // Without the hold the newly aged span is condensed in place, rewriting the front.
+    const unheld = pass(after, 4, 18, 'old recap');
+    expect(firstDiff(steady, unheld)).toBeLessThan(steady.length);
+  });
+});

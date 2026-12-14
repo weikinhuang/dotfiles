@@ -198,6 +198,8 @@ import {
 } from '../../../lib/node/pi/roleplay/window-checkpoint.ts';
 import {
   anchorAfterCompaction,
+  condenseCutoffFor,
+  injectedTimelineText,
   armForcedRecap,
   createWindowState,
   invalidateRecap,
@@ -1316,7 +1318,7 @@ export default function roleplayExtension(pi: ExtensionAPI): void {
     scene: originalSceneMessages,
     recap: () => win.recapText,
     timeline: () =>
-      renderTimelineBlock(win.timelineText, {
+      renderTimelineBlock(injectedTimelineText(win), {
         maxChars: loadRoleplayConfig(cwd, envCharBudget).timelineMaxInjectChars,
       }) ?? '',
     coverage: () => win.recapCutoff,
@@ -2208,8 +2210,8 @@ export default function roleplayExtension(pi: ExtensionAPI): void {
     projectSceneMemory(
       messages,
       recapMode ? win.recapText : '',
-      recapMode && win.timelineText.trim()
-        ? renderTimelineBlock(win.timelineText, {
+      recapMode && injectedTimelineText(win).trim()
+        ? renderTimelineBlock(injectedTimelineText(win), {
             maxChars: loadRoleplayConfig(cwd, envCharBudget).timelineMaxInjectChars,
           })
         : null,
@@ -2532,6 +2534,8 @@ export default function roleplayExtension(pi: ExtensionAPI): void {
               if (!win.recapInFlight && sanitized) {
                 win.recapInFlight = true;
                 recapStarted = true;
+                // Keep the newly committed span verbatim until coverage moves.
+                win.condenseHold = { committedCutoff: win.committedCutoff, recapCutoff: win.recapCutoff };
                 const gen = win.recapGen;
                 const isCurrent = (): boolean => gen === win.recapGen;
                 const prior = win.recapText;
@@ -2581,6 +2585,7 @@ export default function roleplayExtension(pi: ExtensionAPI): void {
                       win.recapInFlight = false;
                       win.recapAbort = null;
                       win.recapPromise = null;
+                      win.condenseHold = null;
                     }
                   });
               }
@@ -2656,20 +2661,21 @@ export default function roleplayExtension(pi: ExtensionAPI): void {
 
         // Apply the window: layered drop+condense+inject (recap mode), the
         // hard-drop floor (recap off, over budget), or condense-only.
+        const condenseCutoff = condenseCutoffFor(win);
         const pass = applyWindowPass({
           messages,
           recapMode,
           dropCutoff,
           floorCutoff,
-          committedCutoff: win.committedCutoff,
+          committedCutoff: condenseCutoff,
           recapText: win.recapText,
           // Only the final limiter may inject memory after choosing its anchor,
           // and it runs only under an active coordinator. Without one, inject
           // here: covered history is already gone from this list.
           deferMemory: true,
           timelineBlock:
-            recapMode && win.timelineText.trim()
-              ? renderTimelineBlock(win.timelineText, {
+            recapMode && injectedTimelineText(win).trim()
+              ? renderTimelineBlock(injectedTimelineText(win), {
                   maxChars: loadRoleplayConfig(cwd, envCharBudget).timelineMaxInjectChars,
                 })
               : null,
@@ -2703,6 +2709,8 @@ export default function roleplayExtension(pi: ExtensionAPI): void {
               messagesOut: messages.length,
               natural,
               committedCutoff: win.committedCutoff,
+              condenseCutoff,
+              recapInFlight: win.recapInFlight,
               recapCutoff: win.recapCutoff,
               floorCutoff,
               dropCutoff,

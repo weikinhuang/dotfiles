@@ -870,3 +870,64 @@ test('recap mode lets pi run threshold compaction when no summarizer resolves', 
   expect(await h.beforeCompact('threshold')).toBeUndefined();
   expect(stub.summarizeDetailed).not.toHaveBeenCalled();
 });
+
+/** `history` with a long final assistant reply per turn, so the condense pass visibly shrinks it. */
+function longHistory(turns: number): Message[] {
+  const messages = history(turns);
+  for (const m of messages) {
+    if (m.role === 'assistant' && m.stopReason === 'stop')
+      m.content = [{ type: 'text', text: `${text(m)} ${'y'.repeat(1400)}` }];
+  }
+  return messages;
+}
+
+const firstDiff = (a: readonly Message[], b: readonly Message[]): number => {
+  let i = 0;
+  while (i < Math.min(a.length, b.length) && JSON.stringify(a[i]) === JSON.stringify(b[i])) i++;
+  return i;
+};
+
+test('async roll keeps the newly committed span verbatim until its recap lands', async () => {
+  const h = await harness({ keepTurns: 2, recapAsync: true, recapStride: 8, recapMaxAdvance: 400 });
+  stub.summarizeDetailed.mockResolvedValue({ recap: 'R1', raw: 'R1' });
+  await h.request(longHistory(4)); // natural 8: first roll, lands at once
+  await flush();
+  const pending = deferred<{ recap: string | null; raw: string | null }>();
+  stub.summarizeDetailed.mockReturnValueOnce(pending.promise);
+  const before = await h.request(longHistory(5)); // natural 12: no roll
+  const launch = await h.request(longHistory(6)); // natural 16: roll launches, recap pending
+  expect(h.debug().at(-1)).toMatchObject({ committedCutoff: 16, recapCutoff: 8, condenseCutoff: 8 });
+  expect(launch.some((m) => text(m).includes('chars trimmed'))).toBe(false);
+  expect(firstDiff(before, launch)).toBe(before.length);
+  pending.resolve({ recap: 'R2', raw: 'R2' });
+  await flush();
+  const landed = await h.request(longHistory(6));
+  expect(h.debug().at(-1)).toMatchObject({ recapCutoff: 16, condenseCutoff: 16 });
+  expect(text(landed[0])).toContain('R2');
+});
+
+test('timeline beats that land after the recap wait for the next recap swap', async () => {
+  const h = await harness({ keepTurns: 2, recapAsync: true, recapStride: 8, recapMaxAdvance: 400, timeline: true });
+  stub.summarizeDetailed.mockResolvedValue({ recap: 'R1', raw: 'R1' });
+  const beats = deferred<string | null>();
+  child.run.mockImplementation((agent) =>
+    agent === 'roleplay-timeline-extractor' ? beats.promise : Promise.resolve(null),
+  );
+  await h.request(longHistory(4)); // roll: recap lands, timeline extraction pending
+  await flush();
+  const swapped = await h.request(longHistory(5));
+  expect(text(swapped[0])).toContain('R1');
+  beats.resolve('[{"when":"day 1","summary":"LATE_BEAT"}]');
+  await flush();
+  expect(h.customs('roleplay-timeline').at(-1)).toMatchObject({ beats: '- [day 1] LATE_BEAT' });
+  const next = await h.request(longHistory(5));
+  expect(firstDiff(swapped, next)).toBe(swapped.length);
+  expect(JSON.stringify(next)).not.toContain('LATE_BEAT');
+  child.run.mockResolvedValue(null);
+  stub.summarizeDetailed.mockResolvedValue({ recap: 'R2', raw: 'R2' });
+  await h.request(longHistory(6)); // next roll
+  await flush();
+  const rolled = await h.request(longHistory(6));
+  expect(text(rolled[0])).toContain('R2');
+  expect(text(rolled[0])).toContain('LATE_BEAT');
+});

@@ -4,7 +4,9 @@ import { DEFAULT_CHARS_PER_TOKEN } from '../../../../../lib/node/pi/roleplay/con
 import {
   anchorAfterCompaction,
   armForcedRecap,
+  condenseCutoffFor,
   createWindowState,
+  injectedTimelineText,
   invalidateRecap,
   planRoll,
   resetWindowCoverage,
@@ -33,6 +35,8 @@ function dirty(abort: AbortController): WindowState {
     postCompaction: false,
     timelineSeedBase: 'seed',
     checkpointCommittedAnchor: 'condense',
+    condenseHold: { committedCutoff: 9, recapCutoff: 8 },
+    injectedTimeline: { text: 'old beats', recapText: 'recap', recapCutoff: 8 },
   };
 }
 
@@ -56,6 +60,8 @@ describe('window state', () => {
       postCompaction: false,
       timelineSeedBase: null,
       forceRecap: false,
+      condenseHold: null,
+      injectedTimeline: null,
     });
   });
 
@@ -84,6 +90,8 @@ describe('window state', () => {
       recapPromise: null,
       lastSentEstChars: 0,
       checkpointCommittedAnchor: undefined,
+      condenseHold: null,
+      injectedTimeline: null,
       postCompaction: true,
     });
   });
@@ -142,5 +150,49 @@ describe('window state', () => {
     armForcedRecap(win);
     expect(planRoll(win, 10, 4)).toEqual({ roll: false, forced: false });
     expect(win.forceRecap).toBe(false);
+  });
+
+  it('condenseCutoffFor holds the pre-roll boundary while an async recap is in flight', () => {
+    const win = createWindowState();
+    win.committedCutoff = 12;
+    win.recapCutoff = 4;
+    expect(condenseCutoffFor(win)).toBe(12);
+    // Async roll: committed jumps to natural, hold remembers the pre-roll edge.
+    win.condenseHold = { committedCutoff: 12, recapCutoff: 4 };
+    win.recapInFlight = true;
+    win.committedCutoff = 18;
+    expect(condenseCutoffFor(win)).toBe(12);
+    // Recap lands: coverage moves, so drop + condense happen in one request.
+    win.recapCutoff = 16;
+    expect(condenseCutoffFor(win)).toBe(18);
+  });
+
+  it('condenseCutoffFor ignores a hold once the recap is no longer in flight', () => {
+    const win = createWindowState();
+    win.committedCutoff = 18;
+    win.recapCutoff = 4;
+    win.condenseHold = { committedCutoff: 12, recapCutoff: 4 };
+    expect(condenseCutoffFor(win)).toBe(18);
+  });
+
+  it('invalidateRecap clears the condense hold', () => {
+    const win = dirty(new AbortController());
+    invalidateRecap(win);
+    expect(win.condenseHold).toBeNull();
+  });
+
+  it('injectedTimelineText freezes the timeline until the recap changes', () => {
+    const win = createWindowState();
+    win.recapText = 'R1';
+    win.recapCutoff = 8;
+    win.timelineText = 'beat 1';
+    expect(injectedTimelineText(win)).toBe('beat 1');
+    win.timelineText = 'beat 1\nbeat 2';
+    expect(injectedTimelineText(win)).toBe('beat 1');
+    win.recapCutoff = 12;
+    expect(injectedTimelineText(win)).toBe('beat 1\nbeat 2');
+    win.timelineText = 'beat 1\nbeat 2\nbeat 3';
+    win.recapText = 'R2';
+    expect(injectedTimelineText(win)).toBe('beat 1\nbeat 2\nbeat 3');
   });
 });

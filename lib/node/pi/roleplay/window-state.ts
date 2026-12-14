@@ -66,6 +66,19 @@ export interface WindowState {
    * instead of re-admitting it and rolling again at once.
    */
   checkpointCommittedAnchor: string | undefined;
+  /**
+   * Condense hold for an in-flight async roll: the condense boundary and the
+   * recap coverage from just before the roll advanced `committedCutoff`. While
+   * the recap is in flight and coverage has not moved, the newly committed
+   * span stays verbatim (see {@link condenseCutoffFor}), so a roll mutates the
+   * prompt front once (when the recap lands) instead of twice.
+   */
+  condenseHold: { committedCutoff: number; recapCutoff: number } | null;
+  /**
+   * Timeline text frozen for injection, keyed by the recap it was paired with.
+   * See {@link injectedTimelineText}.
+   */
+  injectedTimeline: { text: string; recapText: string; recapCutoff: number } | null;
 }
 
 export function createWindowState(): WindowState {
@@ -88,6 +101,8 @@ export function createWindowState(): WindowState {
     postCompaction: false,
     timelineSeedBase: null,
     checkpointCommittedAnchor: undefined,
+    condenseHold: null,
+    injectedTimeline: null,
   };
 }
 
@@ -100,6 +115,7 @@ export function invalidateRecap(win: WindowState): void {
   win.recapGen += 1;
   win.recapInFlight = false;
   win.recapPromise = null;
+  win.condenseHold = null;
   if (win.recapAbort) {
     try {
       win.recapAbort.abort();
@@ -130,6 +146,7 @@ export function resetWindowState(win: WindowState): void {
   win.postCompaction = false;
   win.timelineSeedBase = null;
   win.checkpointCommittedAnchor = undefined;
+  win.injectedTimeline = null;
   invalidateRecap(win);
 }
 
@@ -149,6 +166,7 @@ export function resetWindowCoverage(win: WindowState): void {
   win.frozenFloorCutoff = 0;
   win.lastSentEstChars = 0;
   win.checkpointCommittedAnchor = undefined;
+  win.injectedTimeline = null;
   win.postCompaction = true;
 }
 
@@ -206,4 +224,37 @@ export function planRoll(win: WindowState, natural: number, stride: number): Rol
  */
 export function settleForcedRecap(win: WindowState, recapStarted: boolean): void {
   if (recapStarted) win.forceRecap = false;
+}
+
+/**
+ * Condense boundary for this pass. Normally `committedCutoff`; while an async
+ * roll's recap is in flight and recap coverage has not advanced yet, the
+ * pre-roll boundary from {@link WindowState.condenseHold}. Condensing the new
+ * span at commit and then dropping it when the recap lands would rewrite the
+ * prompt front twice per roll, and llama.cpp (sliding-window attention) can
+ * only reuse a checkpoint before the first changed token. Once coverage moves,
+ * the drop and the condense of any remainder land in the same request.
+ */
+export function condenseCutoffFor(win: WindowState): number {
+  const hold = win.condenseHold;
+  if (hold && win.recapInFlight && win.recapCutoff === hold.recapCutoff) {
+    return Math.min(hold.committedCutoff, win.committedCutoff);
+  }
+  return win.committedCutoff;
+}
+
+/**
+ * Timeline text to inject this pass. The timeline shares the front user
+ * message with the recap, and its extractor lands after the recap (same
+ * background chain), so injecting `timelineText` live would rewrite the
+ * prompt front again on the turns after each recap swap. Freeze it instead and
+ * refresh only when the recap itself changes (text or coverage), which already
+ * rewrites the front: new beats ride along with the next swap. Not pure: it
+ * updates the frozen copy in place.
+ */
+export function injectedTimelineText(win: WindowState): string {
+  const frozen = win.injectedTimeline;
+  if (frozen && frozen.recapText === win.recapText && frozen.recapCutoff === win.recapCutoff) return frozen.text;
+  win.injectedTimeline = { text: win.timelineText, recapText: win.recapText, recapCutoff: win.recapCutoff };
+  return win.timelineText;
 }

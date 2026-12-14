@@ -235,9 +235,14 @@ of the span, and when a compaction side-write failed the compaction summary is t
 the increment keeps the merge digestible; an unbounded span made a stalled recap re-summarize an ever-growing span,
 collapse, and wedge (coverage pinned 190 turns behind in the field). After a roll that started a recap,
 `committedCutoff` advances to `natural`; if an in-flight async recap blocked it, the boundary holds so the backlog
-starts as soon as the in-flight one lands. Both the sync and async paths capture `recapGen` before awaiting the
-summarizer and commit nothing when a reset / branch change / compaction bumped it meanwhile. Fact and timeline capture
-re-check the same generation (and the abort signal) after their extractor resolves, before any write.
+starts as soon as the in-flight one lands. While an async recap launched by the roll is in flight and coverage has not
+moved, the pass still condenses only up to the pre-roll boundary (`condenseHold` / `condenseCutoffFor`), so the newly
+committed span stays verbatim. When the recap lands, the drop, recap swap, and condense of any uncovered remainder
+happen in the same request: one prompt-front mutation per roll instead of two, which matters for llama.cpp
+sliding-window checkpoints that only reuse a prefix ending before the first changed token. A failed or rejected recap
+releases the hold, and the span condenses on the next request. Both the sync and async paths capture `recapGen` before
+awaiting the summarizer and commit nothing when a reset / branch change / compaction bumped it meanwhile. Fact and
+timeline capture re-check the same generation (and the abort signal) after their extractor resolves, before any write.
 
 The span text cap passed to the summarizer is derived from the recap model's context window (`deriveMaxSpanChars`), with
 the chars/token estimate calibrated against matched prompt-input usage (`updateCharsPerToken`, which admits dense
@@ -513,6 +518,12 @@ the life of the scene. On each roll, after the recap resolves and fact capture f
 The injected block (`renderTimelineBlock`, most-recent beats capped at `timelineMaxInjectChars`) is a separate prefix
 from the recap, so a long timeline cannot evict the recap or the cast index. The safety floor reserves against the
 rendered block, not the cumulative log.
+
+Both prefixes sit on the same front user message, and the timeline extractor lands after the recap in the same roll
+chain. So the injected timeline is frozen (`injectedTimelineText`) and refreshes only when the recap text or coverage
+changes, which already rewrites the front. Beats extracted after a swap appear with the next roll's swap instead of
+rewriting the front on the following turns. The in-memory log, branch entries and carry-over file update immediately;
+only the injected copy waits.
 
 ## Repetition internals
 
